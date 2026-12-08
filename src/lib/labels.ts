@@ -56,6 +56,10 @@ export const STALENESS_LABEL: Record<Staleness, { label: string; className: stri
   conflicts: { label: 'Conflicts', className: 'bg-red-500/15 text-red-400 light:text-red-700' },
 }
 
+export const RE_REVIEW_BADGE_CLASSNAME = 'bg-violet-500/15 text-violet-400 light:text-violet-700'
+
+export const AWAITING_RE_REVIEW_BADGE_CLASSNAME = 'bg-sky-500/15 text-sky-400 light:text-sky-700'
+
 export const REVIEW_CHIP: Record<ReviewState, string> = {
   approved: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 light:text-emerald-700',
   'changes-requested': 'border-red-500/40 bg-red-500/10 text-red-300 light:text-red-700',

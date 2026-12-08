@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Pr } from '../../server/types'
 import { formatRelativeTime } from '../lib/formatRelativeTime'
 import { CI_LABEL, REVIEW_CHIP, STALENESS_LABEL, UNADDRESSED_BADGE_CLASSNAME } from '../lib/labels'
+import { CI_LABEL, REVIEW_CHIP, STALENESS_LABEL } from '../lib/labels'
+import { ReviewRoundBadges } from './ReviewRoundBadges'
 import { isTooBig, tooBigReason, TOO_BIG_BADGE_CLASSNAME } from '../lib/prSize'
 import { StackProgress } from './StackProgress'
 
@@ -109,6 +111,7 @@ export function PrCard({
             Too big
           </span>
         )}
+        <ReviewRoundBadges pr={pr} />
         {activeUnaddressed.length > 0 && (
           <span
             title={activeUnaddressed.map((t) => `${t.author}: ${t.body.slice(0, 140)}`).join('\n\n')}

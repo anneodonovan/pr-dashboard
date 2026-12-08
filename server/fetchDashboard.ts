@@ -84,6 +84,7 @@ const PR_DETAIL_FIELDS = `
     totalCount
     nodes {
       commit {
+        committedDate
         statusCheckRollup {
           state
           contexts(first: 30) {
@@ -97,11 +98,11 @@ const PR_DETAIL_FIELDS = `
       }
     }
   }
-  comments(first: 50) {
+  comments(last: 50) {
     totalCount
-    nodes { author { login __typename } body url }
+    nodes { author { login __typename } body url createdAt }
   }
-  latestReviews(first: 30) {
+  reviews(last: 100) {
     nodes { author { login ... on User { name } } state submittedAt }
   }
   reviewRequests(first: 30) {
@@ -199,10 +200,14 @@ interface RawPr {
   changedFiles: number
   commits: {
     totalCount: number
-    nodes: Array<{ commit: { statusCheckRollup: { state: string; contexts: { nodes: RawCheckContext[] } } | null } }>
+    nodes: Array<{ commit: { committedDate: string; statusCheckRollup: { state: string; contexts: { nodes: RawCheckContext[] } } | null } }>
   }
-  comments: { totalCount: number; nodes: Array<{ author: { login: string; __typename: string } | null; body: string; url: string }> }
-  latestReviews: { nodes: Array<{ author: { login: string; name?: string | null } | null; state: string; submittedAt: string }> }
+  comments: {
+    totalCount: number
+    nodes: Array<{ author: { login: string; __typename: string } | null; body: string; url: string; createdAt: string }>
+  }
+  /** Full submission history, not deduped per reviewer — needed to count how many times changes were requested. */
+  reviews: { nodes: Array<{ author: { login: string; name?: string | null } | null; state: string; submittedAt: string }> }
   reviewRequests: { nodes: Array<{ requestedReviewer: { login?: string; name?: string | null } | null }> }
   reviewThreads: { nodes: RawReviewThread[] }
 }
@@ -255,14 +260,51 @@ function deriveReviewers(detail: RawPr): Reviewer[] {
     byLogin.set(login, { login, name: req.requestedReviewer?.name ?? null, state: 'pending', submittedAt: null })
   }
 
-  for (const review of detail.latestReviews.nodes) {
+  // `reviews` comes back in submission order, so the last entry per login
+  // here is that reviewer's latest review. A COMMENTED review (which every
+  // inline-thread reply creates) doesn't change GitHub's view of an earlier
+  // approval or block, so it mustn't overwrite one here either.
+  for (const review of detail.reviews.nodes) {
     const login = review.author?.login
     const state = mapReviewState(review.state)
     if (!login || !state) continue
+    const prev = byLogin.get(login)?.state
+    if (state === 'commented' && (prev === 'approved' || prev === 'changes-requested')) continue
     byLogin.set(login, { login, name: review.author?.name ?? null, state, submittedAt: review.submittedAt })
   }
 
   return Array.from(byLogin.values())
+}
+
+/** How many times, ever, a review on this PR has requested changes — the PR's "round" counter. */
+function countChangesRequestedRounds(reviews: Array<{ state: string }>): number {
+  return reviews.filter((r) => r.state === 'CHANGES_REQUESTED').length
+}
+
+/**
+ * True when every reviewer currently blocking the PR (latest state
+ * changes-requested) has been followed by a new commit or a comment from
+ * someone else, even though GitHub won't clear `reviewDecision` until that
+ * reviewer re-reviews or dismisses their review themselves.
+ */
+function deriveAwaitingReReview(params: {
+  reviewers: Reviewer[]
+  hasUnaddressed: boolean
+  latestCommitAt: string | null
+  comments: Array<{ author: { login: string; __typename: string } | null; createdAt: string }>
+}): boolean {
+  if (params.hasUnaddressed) return false
+  const blocking = params.reviewers.filter((r) => r.state === 'changes-requested')
+  if (blocking.length === 0) return false
+  const latestBlockAt = blocking.reduce<string>((max, r) => (r.submittedAt && r.submittedAt > max ? r.submittedAt : max), '')
+  if (!latestBlockAt) return false
+
+  if (params.latestCommitAt && params.latestCommitAt > latestBlockAt) return true
+
+  const blockingLogins = new Set(blocking.map((r) => r.login))
+  return params.comments.some(
+    (c) => c.author && c.author.__typename !== 'Bot' && !blockingLogins.has(c.author.login) && c.createdAt > latestBlockAt,
+  )
 }
 
 function deriveUnaddressedThreads(threads: RawReviewThread[], viewerLogin: string): UnaddressedThread[] {
@@ -310,10 +352,12 @@ function deriveStatus(pr: {
   reviewDecision: string | null
   mergeStateStatus: string
   hasUnaddressed: boolean
+  awaitingReReview: boolean
   ciStatus: CiStatus
 }): PrStatus {
   if (pr.isDraft) return 'draft'
-  if (pr.reviewDecision === 'CHANGES_REQUESTED') return 'changes-requested'
+  // Formally blocked, and GitHub hasn't seen a reason to think otherwise.
+  if (pr.reviewDecision === 'CHANGES_REQUESTED' && !pr.awaitingReReview) return 'changes-requested'
   // Unaddressed feedback acts like an informal changes-requested, even when
   // no one has formally blocked the PR through GitHub's review decision.
   if (pr.hasUnaddressed) return 'changes-requested'
@@ -333,6 +377,13 @@ function mapPrDetail(nameWithOwner: string, number: number, viewerLogin: string,
     ...deriveUnaddressedThreads(pr.reviewThreads.nodes, viewerLogin),
     ...(unaddressedGeneralComment ? [unaddressedGeneralComment] : []),
   ]
+  const hasUnaddressed = unaddressedThreads.length > 0
+  const awaitingReReview = deriveAwaitingReReview({
+    reviewers,
+    hasUnaddressed,
+    latestCommitAt: pr.commits.nodes[0]?.commit.committedDate ?? null,
+    comments: pr.comments.nodes,
+  })
 
   return {
     repo: nameWithOwner,
@@ -349,7 +400,8 @@ function mapPrDetail(nameWithOwner: string, number: number, viewerLogin: string,
       isDraft: pr.isDraft,
       reviewDecision: pr.reviewDecision,
       mergeStateStatus: pr.mergeStateStatus,
-      hasUnaddressed: unaddressedThreads.length > 0,
+      hasUnaddressed,
+      awaitingReReview,
       ciStatus,
     }),
     ciStatus,
@@ -363,6 +415,8 @@ function mapPrDetail(nameWithOwner: string, number: number, viewerLogin: string,
     changedFiles: pr.changedFiles,
     commitsCount: pr.commits.totalCount,
     commentsCount: pr.comments.totalCount,
+    reviewRound: countChangesRequestedRounds(pr.reviews.nodes),
+    awaitingReReview,
     stack: null,
   }
 }

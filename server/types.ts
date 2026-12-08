@@ -64,6 +64,16 @@ export interface Pr {
   changedFiles: number
   commitsCount: number
   commentsCount: number
+  /** How many times a review on this PR has requested changes, ever. 0 means it never has. */
+  reviewRound: number
+  /**
+   * GitHub still reports `reviewDecision: CHANGES_REQUESTED` until the blocking
+   * reviewer re-reviews or dismisses their review, even after the author has
+   * pushed a new commit or commented since. When that's true and nothing else
+   * is left unaddressed, we treat the PR as waiting on a re-review rather than
+   * stuck on the original request — this flag marks that inferred state.
+   */
+  awaitingReReview: boolean
   /** Non-null when this PR is base-branch-chained to another open PR. */
   stack: StackMembership | null
 }
