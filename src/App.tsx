@@ -9,8 +9,10 @@ import { PrDetailPanel } from './components/PrDetailPanel'
 import { RepoFilter } from './components/RepoFilter'
 import { SkyScene } from './components/SkyScene'
 import { SortToggle } from './components/SortToggle'
+import { SuggestedPrs } from './components/SuggestedPrs'
 import { ThemeToggle } from './components/ThemeToggle'
 import { UnaddressedToggle } from './components/UnaddressedToggle'
+import { WeeklyStats } from './components/WeeklyStats'
 import { formatRelativeTime } from './lib/formatRelativeTime'
 import { useCollapsedColumns } from './lib/useCollapsedColumns'
 import { useDismissedComments } from './lib/useDismissedComments'
@@ -108,6 +110,13 @@ export default function App() {
       {data?.error && (
         <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-400 light:text-amber-700">
           Last refresh failed: {data.error}. Showing the last successful snapshot.
+        </div>
+      )}
+
+      {data && (
+        <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <WeeklyStats prs={data.prs} mergedThisWeekCount={data.mergedThisWeekCount} />
+          <SuggestedPrs prs={data.prs} onSelect={setSelected} />
         </div>
       )}
 

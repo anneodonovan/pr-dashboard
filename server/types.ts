@@ -72,6 +72,8 @@ export interface DashboardData {
   viewerLogin: string
   fetchedAt: string
   prs: Pr[]
+  /** Count of the viewer's own PRs merged in the last 7 days, across all repos. */
+  mergedThisWeekCount: number
   /** Set when the last refresh attempt failed; the data shown is the last good snapshot. */
   error: string | null
 }

@@ -17,6 +17,25 @@ interface SearchResultItem {
   number: number
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Counts the viewer's own PRs merged in the last 7 days, across all repos. */
+async function fetchMergedThisWeekCount(): Promise<number> {
+  const since = new Date(Date.now() - 7 * DAY_MS).toISOString().slice(0, 10)
+  const results = await ghJson<SearchResultItem[]>([
+    'search',
+    'prs',
+    '--author=@me',
+    '--merged',
+    `--merged-at=>=${since}`,
+    '--json',
+    'number',
+    '--limit',
+    '100',
+  ])
+  return results.length
+}
+
 // How many PRs' worth of (fairly expensive, deeply-nested) detail to pack
 // into a single aliased GraphQL request. Keeps per-request node count well
 // under GitHub's complexity limits while cutting request count roughly
@@ -371,7 +390,7 @@ export async function fetchDashboard(): Promise<DashboardData> {
     return { nameWithOwner: r.repository.nameWithOwner, owner, repo, number: r.number }
   })
 
-  const prs = await fetchPrDetails(refs, viewerLogin)
+  const [prs, mergedThisWeekCount] = await Promise.all([fetchPrDetails(refs, viewerLogin), fetchMergedThisWeekCount()])
 
   annotateStacks(prs)
   downgradeBlockedStackMembers(prs)
@@ -380,6 +399,7 @@ export async function fetchDashboard(): Promise<DashboardData> {
     viewerLogin,
     fetchedAt: new Date().toISOString(),
     prs,
+    mergedThisWeekCount,
     error: null,
   }
 }
