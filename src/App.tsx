@@ -23,6 +23,7 @@ import { useSortMode } from './lib/useSortMode'
 import { useTheme } from './lib/useTheme'
 import { useUnaddressedOnly } from './lib/useUnaddressedOnly'
 import type { Pr } from '../server/types'
+import { version as appVersion } from '../package.json'
 
 export default function App() {
   const { data, loading, refreshing, refresh, justUpdated } = usePrDashboard()
@@ -66,7 +67,15 @@ export default function App() {
             ✦
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-100 light:text-slate-900">PR Dashboard</h1>
+            <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight text-slate-100 light:text-slate-900">
+              PR Dashboard
+              <span
+                title="Dashboard version"
+                className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-400 light:bg-slate-100 light:text-slate-500"
+              >
+                v{appVersion}
+              </span>
+            </h1>
             {data && (
               <p className="text-sm text-slate-500">
                 {data.viewerLogin && `${data.viewerLogin} · `}
