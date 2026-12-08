@@ -60,11 +60,11 @@ const PR_DETAIL_FIELDS = `
       }
     }
   }
-  comments(first: 50) {
+  comments(last: 50) {
     totalCount
     nodes { author { login __typename } body url createdAt }
   }
-  reviews(first: 50) {
+  reviews(last: 100) {
     nodes { author { login ... on User { name } } state submittedAt }
   }
   reviewRequests(first: 30) {
@@ -223,12 +223,15 @@ function deriveReviewers(detail: RawPr): Reviewer[] {
   }
 
   // `reviews` comes back in submission order, so the last entry per login
-  // here is that reviewer's latest review — same result `latestReviews`
-  // would give, but from data we also need in full for `countChangesRequestedRounds`.
+  // here is that reviewer's latest review. A COMMENTED review (which every
+  // inline-thread reply creates) doesn't change GitHub's view of an earlier
+  // approval or block, so it mustn't overwrite one here either.
   for (const review of detail.reviews.nodes) {
     const login = review.author?.login
     const state = mapReviewState(review.state)
     if (!login || !state) continue
+    const prev = byLogin.get(login)?.state
+    if (state === 'commented' && (prev === 'approved' || prev === 'changes-requested')) continue
     byLogin.set(login, { login, name: review.author?.name ?? null, state, submittedAt: review.submittedAt })
   }
 
@@ -250,7 +253,7 @@ function deriveAwaitingReReview(params: {
   reviewers: Reviewer[]
   hasUnaddressed: boolean
   latestCommitAt: string | null
-  comments: Array<{ author: { login: string } | null; createdAt: string }>
+  comments: Array<{ author: { login: string; __typename: string } | null; createdAt: string }>
 }): boolean {
   if (params.hasUnaddressed) return false
   const blocking = params.reviewers.filter((r) => r.state === 'changes-requested')
@@ -261,7 +264,9 @@ function deriveAwaitingReReview(params: {
   if (params.latestCommitAt && params.latestCommitAt > latestBlockAt) return true
 
   const blockingLogins = new Set(blocking.map((r) => r.login))
-  return params.comments.some((c) => c.author && !blockingLogins.has(c.author.login) && c.createdAt > latestBlockAt)
+  return params.comments.some(
+    (c) => c.author && c.author.__typename !== 'Bot' && !blockingLogins.has(c.author.login) && c.createdAt > latestBlockAt,
+  )
 }
 
 function deriveUnaddressedThreads(threads: RawReviewThread[], viewerLogin: string): UnaddressedThread[] {
