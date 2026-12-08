@@ -1,5 +1,6 @@
 import { ghGraphQL, ghJson, getViewerLogin } from './github'
 import { annotateStacks } from './buildStacks'
+import { DAY_MS } from './time'
 import type {
   CheckItem,
   CiStatus,
@@ -15,6 +16,43 @@ import type {
 interface SearchResultItem {
   repository: { nameWithOwner: string }
   number: number
+}
+
+// The merged-this-week count changes slowly enough that refetching it on
+// every 15s poll would just burn through `gh search`'s rate limit (30/min)
+// for no benefit, so it's kept fresh on its own, much slower cadence.
+const MERGED_COUNT_CACHE_MS = 5 * 60 * 1000
+let mergedCountCache: { value: number; fetchedAt: number } | null = null
+
+/**
+ * Counts the viewer's own PRs merged in the last 7 days, across all repos.
+ * Never throws: a failure here (e.g. a transient search error) shouldn't
+ * take down the whole dashboard refresh, so it falls back to the last known
+ * count, or null if there isn't one yet.
+ */
+async function fetchMergedThisWeekCount(): Promise<number | null> {
+  if (mergedCountCache && Date.now() - mergedCountCache.fetchedAt < MERGED_COUNT_CACHE_MS) {
+    return mergedCountCache.value
+  }
+  try {
+    const since = new Date(Date.now() - 7 * DAY_MS).toISOString()
+    const results = await ghJson<SearchResultItem[]>([
+      'search',
+      'prs',
+      '--author=@me',
+      '--merged',
+      `--merged-at=>=${since}`,
+      '--json',
+      'number',
+      '--limit',
+      '100',
+    ])
+    mergedCountCache = { value: results.length, fetchedAt: Date.now() }
+    return mergedCountCache.value
+  } catch (err) {
+    console.error('[pr-dashboard] merged-this-week count failed:', err instanceof Error ? err.message : err)
+    return mergedCountCache?.value ?? null
+  }
 }
 
 // How many PRs' worth of (fairly expensive, deeply-nested) detail to pack
@@ -425,7 +463,7 @@ export async function fetchDashboard(): Promise<DashboardData> {
     return { nameWithOwner: r.repository.nameWithOwner, owner, repo, number: r.number }
   })
 
-  const prs = await fetchPrDetails(refs, viewerLogin)
+  const [prs, mergedThisWeekCount] = await Promise.all([fetchPrDetails(refs, viewerLogin), fetchMergedThisWeekCount()])
 
   annotateStacks(prs)
   downgradeBlockedStackMembers(prs)
@@ -434,6 +472,7 @@ export async function fetchDashboard(): Promise<DashboardData> {
     viewerLogin,
     fetchedAt: new Date().toISOString(),
     prs,
+    mergedThisWeekCount,
     error: null,
   }
 }

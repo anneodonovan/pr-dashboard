@@ -34,6 +34,15 @@ the local dev server is required.
 - Staleness ("Needs rebase" / "Conflicts") comes from GitHub's own
   `mergeStateStatus`.
 
+## Versioning
+
+The version shown in the header comes straight from `package.json`. Bump it
+by hand in the PR that changes it, following semver:
+
+- **Major** (`+1.0.0`) — a full overhaul
+- **Minor** (`+0.1.0`) — a new feature
+- **Patch** (`+0.0.1`) — a bug fix
+
 ## Visual References
 
 #### Light mode (day)

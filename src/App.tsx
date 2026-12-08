@@ -9,8 +9,10 @@ import { PrDetailPanel } from './components/PrDetailPanel'
 import { RepoFilter } from './components/RepoFilter'
 import { SkyScene } from './components/SkyScene'
 import { SortToggle } from './components/SortToggle'
+import { SuggestedPrs } from './components/SuggestedPrs'
 import { ThemeToggle } from './components/ThemeToggle'
 import { UnaddressedToggle } from './components/UnaddressedToggle'
+import { WeeklyStats } from './components/WeeklyStats'
 import { formatRelativeTime } from './lib/formatRelativeTime'
 import { useCollapsedColumns } from './lib/useCollapsedColumns'
 import { useDismissedComments } from './lib/useDismissedComments'
@@ -21,6 +23,7 @@ import { useSortMode } from './lib/useSortMode'
 import { useTheme } from './lib/useTheme'
 import { useUnaddressedOnly } from './lib/useUnaddressedOnly'
 import type { Pr } from '../server/types'
+import { version as appVersion } from '../package.json'
 
 export default function App() {
   const { data, loading, refreshing, refresh, justUpdated } = usePrDashboard()
@@ -51,9 +54,14 @@ export default function App() {
     return [...counts.entries()].map(([repo, count]) => ({ repo, count })).sort((a, b) => a.repo.localeCompare(b.repo))
   }, [data])
 
-  const visiblePrs = (data?.prs.filter((pr) => !excludedRepos.has(pr.repo)) ?? []).filter(
+  const reposFilteredPrs = data?.prs.filter((pr) => !excludedRepos.has(pr.repo)) ?? []
+  const visiblePrs = reposFilteredPrs.filter(
     (pr) => !unaddressedOnly || pr.unaddressedThreads.some((t) => !isDismissed(t.url)),
   )
+  // Only once a fetch has actually succeeded — the placeholder data shown
+  // before the first load, or after every load has failed, has an empty
+  // viewerLogin and would otherwise read as "zero PRs need anything".
+  const hasLoadedData = Boolean(data?.viewerLogin)
 
   return (
     <div className="flex min-h-screen w-full flex-col px-6 py-8">
@@ -64,7 +72,15 @@ export default function App() {
             ✦
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-100 light:text-slate-900">PR Dashboard</h1>
+            <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight text-slate-100 light:text-slate-900">
+              PR Dashboard
+              <span
+                title="Dashboard version"
+                className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-400 light:bg-slate-100 light:text-slate-500"
+              >
+                v{appVersion}
+              </span>
+            </h1>
             {data && (
               <p className="text-sm text-slate-500">
                 {data.viewerLogin && `${data.viewerLogin} · `}
@@ -108,6 +124,13 @@ export default function App() {
       {data?.error && (
         <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-400 light:text-amber-700">
           Last refresh failed: {data.error}. Showing the last successful snapshot.
+        </div>
+      )}
+
+      {hasLoadedData && data && (
+        <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <WeeklyStats prs={reposFilteredPrs} mergedThisWeekCount={data.mergedThisWeekCount} />
+          <SuggestedPrs prs={reposFilteredPrs} onSelect={setSelected} isDismissed={isDismissed} />
         </div>
       )}
 
