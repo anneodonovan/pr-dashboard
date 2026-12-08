@@ -54,9 +54,14 @@ export default function App() {
     return [...counts.entries()].map(([repo, count]) => ({ repo, count })).sort((a, b) => a.repo.localeCompare(b.repo))
   }, [data])
 
-  const visiblePrs = (data?.prs.filter((pr) => !excludedRepos.has(pr.repo)) ?? []).filter(
+  const reposFilteredPrs = data?.prs.filter((pr) => !excludedRepos.has(pr.repo)) ?? []
+  const visiblePrs = reposFilteredPrs.filter(
     (pr) => !unaddressedOnly || pr.unaddressedThreads.some((t) => !isDismissed(t.url)),
   )
+  // Only once a fetch has actually succeeded — the placeholder data shown
+  // before the first load, or after every load has failed, has an empty
+  // viewerLogin and would otherwise read as "zero PRs need anything".
+  const hasLoadedData = Boolean(data?.viewerLogin)
 
   return (
     <div className="flex min-h-screen w-full flex-col px-6 py-8">
@@ -122,10 +127,10 @@ export default function App() {
         </div>
       )}
 
-      {data && (
+      {hasLoadedData && data && (
         <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <WeeklyStats prs={data.prs} mergedThisWeekCount={data.mergedThisWeekCount} />
-          <SuggestedPrs prs={data.prs} onSelect={setSelected} />
+          <WeeklyStats prs={reposFilteredPrs} mergedThisWeekCount={data.mergedThisWeekCount} />
+          <SuggestedPrs prs={reposFilteredPrs} onSelect={setSelected} isDismissed={isDismissed} />
         </div>
       )}
 

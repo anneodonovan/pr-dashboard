@@ -1,15 +1,15 @@
 import type { Pr } from '../../server/types'
 
-export function WeeklyStats({ prs, mergedThisWeekCount }: { prs: Pr[]; mergedThisWeekCount: number }) {
+export function WeeklyStats({ prs, mergedThisWeekCount }: { prs: Pr[]; mergedThisWeekCount: number | null }) {
   const waitingForReview = prs.filter((pr) => pr.status === 'waiting-for-approval').length
-  const waitingOnCi = prs.filter((pr) => pr.status === 'approved' && pr.ciStatus !== 'success').length
+  const waitingOnCi = prs.filter((pr) => !pr.isDraft && pr.ciStatus === 'pending').length
   const readyToMerge = prs.filter((pr) => pr.status === 'ready-to-merge').length
 
   const tiles = [
     { label: 'Waiting for review', count: waitingForReview, dot: 'bg-amber-400' },
     { label: 'Waiting on CI', count: waitingOnCi, dot: 'bg-sky-400' },
     { label: 'Ready to merge', count: readyToMerge, dot: 'bg-emerald-400' },
-    { label: 'Merged this week', count: mergedThisWeekCount, dot: 'bg-indigo-400' },
+    { label: 'Merged in last 7 days', count: mergedThisWeekCount ?? '—', dot: 'bg-indigo-400' },
   ]
 
   return (

@@ -1,4 +1,5 @@
 import type { Pr } from '../../server/types'
+import { DAY_MS } from '../../server/time'
 import type { SuggestionReasonKind } from './labels'
 
 export interface SuggestionReason {
@@ -12,15 +13,15 @@ export interface PrSuggestion {
   reasons: SuggestionReason[]
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const STALE_THRESHOLD_DAYS = 3
 
-function scorePr(pr: Pr): { score: number; reasons: SuggestionReason[] } {
+function scorePr(pr: Pr, isDismissed: (url: string) => boolean): { score: number; reasons: SuggestionReason[] } {
   let score = 0
   const reasons: SuggestionReason[] = []
 
-  if (pr.unaddressedThreads.length > 0) {
-    const n = pr.unaddressedThreads.length
+  const activeUnaddressed = pr.unaddressedThreads.filter((t) => !isDismissed(t.url))
+  if (activeUnaddressed.length > 0) {
+    const n = activeUnaddressed.length
     score += 40 + Math.min(n, 5) * 4
     reasons.push({ kind: 'unaddressed', label: `${n} unaddressed comment${n > 1 ? 's' : ''}` })
   }
@@ -53,9 +54,9 @@ function scorePr(pr: Pr): { score: number; reasons: SuggestionReason[] } {
 }
 
 /** Ranks open PRs by how worth checking they are right now, most urgent first. */
-export function suggestPrs(prs: Pr[], limit = 5): PrSuggestion[] {
+export function suggestPrs(prs: Pr[], isDismissed: (url: string) => boolean, limit = 5): PrSuggestion[] {
   return prs
-    .map((pr) => ({ pr, ...scorePr(pr) }))
+    .map((pr) => ({ pr, ...scorePr(pr, isDismissed) }))
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)

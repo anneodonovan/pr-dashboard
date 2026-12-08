@@ -2,8 +2,16 @@ import type { Pr } from '../../server/types'
 import { SUGGESTION_REASON_CHIP } from '../lib/labels'
 import { suggestPrs } from '../lib/suggestPrs'
 
-export function SuggestedPrs({ prs, onSelect }: { prs: Pr[]; onSelect: (pr: Pr) => void }) {
-  const suggestions = suggestPrs(prs)
+export function SuggestedPrs({
+  prs,
+  onSelect,
+  isDismissed,
+}: {
+  prs: Pr[]
+  onSelect: (pr: Pr) => void
+  isDismissed: (url: string) => boolean
+}) {
+  const suggestions = suggestPrs(prs, isDismissed)
 
   return (
     <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-4 light:border-slate-200 light:bg-white/90">

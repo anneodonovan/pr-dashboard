@@ -70,15 +70,18 @@ export const REVIEW_STATE_LABEL: Record<ReviewState, string> = {
   pending: 'Pending',
 }
 
+/** Color classes for PrCard's "N unaddressed" badge — also reused by SUGGESTION_REASON_CHIP below. */
+export const UNADDRESSED_BADGE_CLASSNAME = 'bg-fuchsia-500/15 text-fuchsia-400 light:text-fuchsia-700'
+
 export type SuggestionReasonKind = 'unaddressed' | 'ci-failing' | 'conflicts' | 'needs-rebase' | 'stale' | 'ready-to-merge'
 
 export const SUGGESTION_REASON_CHIP: Record<SuggestionReasonKind, string> = {
-  unaddressed: 'bg-fuchsia-500/15 text-fuchsia-400 light:text-fuchsia-700',
-  'ci-failing': 'bg-red-500/15 text-red-400 light:text-red-700',
-  conflicts: 'bg-red-500/15 text-red-400 light:text-red-700',
-  'needs-rebase': 'bg-amber-500/15 text-amber-400 light:text-amber-700',
-  stale: 'bg-slate-700/50 text-slate-300 light:bg-slate-200 light:text-slate-700',
-  'ready-to-merge': 'bg-emerald-500/15 text-emerald-400 light:text-emerald-700',
+  unaddressed: UNADDRESSED_BADGE_CLASSNAME,
+  'ci-failing': CI_LABEL.failure.className,
+  conflicts: STALENESS_LABEL.conflicts!.className,
+  'needs-rebase': STALENESS_LABEL['needs-rebase']!.className,
+  stale: STATUS_LABEL.draft.className,
+  'ready-to-merge': STATUS_LABEL['ready-to-merge'].className,
 }
 
 export function checkStatusColor(status: string): string {

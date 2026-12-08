@@ -18,7 +18,7 @@ export function prDashboardPlugin(): Plugin {
       if (cache) {
         cache = { ...cache, error: message }
       } else {
-        cache = { viewerLogin: '', fetchedAt: new Date().toISOString(), prs: [], mergedThisWeekCount: 0, error: message }
+        cache = { viewerLogin: '', fetchedAt: new Date().toISOString(), prs: [], mergedThisWeekCount: null, error: message }
       }
       console.error('[pr-dashboard] refresh failed:', message)
     } finally {
@@ -42,7 +42,7 @@ export function prDashboardPlugin(): Plugin {
           viewerLogin: '',
           fetchedAt: new Date().toISOString(),
           prs: [],
-          mergedThisWeekCount: 0,
+          mergedThisWeekCount: null,
           error: 'Still loading initial data…',
         }
         res.end(JSON.stringify(body))

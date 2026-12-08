@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Pr } from '../../server/types'
 import { formatRelativeTime } from '../lib/formatRelativeTime'
-import { CI_LABEL, REVIEW_CHIP, STALENESS_LABEL } from '../lib/labels'
+import { CI_LABEL, REVIEW_CHIP, STALENESS_LABEL, UNADDRESSED_BADGE_CLASSNAME } from '../lib/labels'
 import { isTooBig, tooBigReason, TOO_BIG_BADGE_CLASSNAME } from '../lib/prSize'
 import { StackProgress } from './StackProgress'
 
@@ -112,7 +112,7 @@ export function PrCard({
         {activeUnaddressed.length > 0 && (
           <span
             title={activeUnaddressed.map((t) => `${t.author}: ${t.body.slice(0, 140)}`).join('\n\n')}
-            className="rounded bg-fuchsia-500/15 px-2 py-1 text-xs font-medium text-fuchsia-400 light:text-fuchsia-700"
+            className={`rounded px-2 py-1 text-xs font-medium ${UNADDRESSED_BADGE_CLASSNAME}`}
           >
             {activeUnaddressed.length} unaddressed
           </span>
