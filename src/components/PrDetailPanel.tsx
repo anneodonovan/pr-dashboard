@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import type { Pr } from '../../server/types'
 import { formatRelativeTime } from '../lib/formatRelativeTime'
-import { CI_LABEL, REVIEW_CHIP, REVIEW_STATE_LABEL, STALENESS_LABEL, STATUS_LABEL, checkStatusColor } from '../lib/labels'
+import {
+  AWAITING_RE_REVIEW_BADGE_CLASSNAME,
+  CI_LABEL,
+  RE_REVIEW_BADGE_CLASSNAME,
+  REVIEW_CHIP,
+  REVIEW_STATE_LABEL,
+  STALENESS_LABEL,
+  STATUS_LABEL,
+  checkStatusColor,
+} from '../lib/labels'
 import { isTooBig, tooBigReason, TOO_BIG_BADGE_CLASSNAME } from '../lib/prSize'
 import { Markdown } from './Markdown'
 
@@ -79,6 +88,22 @@ export function PrDetailPanel({
           {isTooBig(pr) && (
             <span title={tooBigReason(pr)} className={`rounded px-2 py-1 text-xs font-medium ${TOO_BIG_BADGE_CLASSNAME}`}>
               Too big
+            </span>
+          )}
+          {pr.reviewRound > 0 && (
+            <span
+              title={`Changes have been requested ${pr.reviewRound} time${pr.reviewRound > 1 ? 's' : ''} on this PR`}
+              className={`rounded px-2 py-1 text-xs font-medium ${RE_REVIEW_BADGE_CLASSNAME}`}
+            >
+              Re-review{pr.reviewRound > 1 ? ` ×${pr.reviewRound}` : ''}
+            </span>
+          )}
+          {pr.awaitingReReview && (
+            <span
+              title="Changes were requested, but you've since pushed a commit or commented — GitHub just hasn't cleared the review yet"
+              className={`rounded px-2 py-1 text-xs font-medium ${AWAITING_RE_REVIEW_BADGE_CLASSNAME}`}
+            >
+              Awaiting re-review
             </span>
           )}
         </div>
